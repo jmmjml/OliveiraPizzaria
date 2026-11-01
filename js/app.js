@@ -536,23 +536,66 @@ async function paginaHistorico() {
     byId("stamp-actions").hidden = false;
     byId("add-stamp").addEventListener("click", async () => {
         const botao = byId("add-stamp");
+        const quantidadeInput = byId("stamp-quantity");
+        const quantidade = quantidadeInput.valueAsNumber;
+        if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 10) {
+            quantidadeInput.reportValidity();
+            return;
+        }
+
         botao.disabled = true;
+        quantidadeInput.disabled = true;
         byId("stamp-message").className = "small text-secondary";
         showText("stamp-message", "Salvando...");
+
+        let adicionados = 0;
+        let ultimoCarimbo;
         try {
             const empresaPadrao = empresas.find(empresa => empresa.nome === EMPRESA_PADRAO);
             if (!empresaPadrao) {
                 throw new Error("A empresa padrão não está cadastrada na API.");
             }
-            const carimbo = await api.darCarimbo(cliente.id, empresaPadrao.id);
-            await carregarCartoesDoHistorico(cliente.id);
-            byId("stamp-message").className = "small text-success";
-            showText("stamp-message", "Carimbo " + carimbo.carimId + " adicionado.");
+
+            for (let i = 0; i < quantidade; i++) {
+                ultimoCarimbo = await api.darCarimbo(cliente.id, empresaPadrao.id);
+                adicionados++;
+            }
         } catch (erro) {
             byId("stamp-message").className = "small text-danger";
-            showText("stamp-message", erro.message);
+            if (adicionados > 0) {
+                try {
+                    await carregarCartoesDoHistorico(cliente.id);
+                    showText("stamp-message",
+                        adicionados + " carimbo(s) adicionado(s). Não foi possível adicionar os demais: " +
+                        erro.message);
+                } catch (erroAtualizacao) {
+                    showText("stamp-message",
+                        adicionados + " carimbo(s) adicionado(s), mas não foi possível atualizar o histórico: " +
+                        erroAtualizacao.message + " Erro ao adicionar os demais: " + erro.message);
+                }
+            } else {
+                showText("stamp-message", erro.message);
+            }
+            botao.disabled = false;
+            quantidadeInput.disabled = false;
+            return;
         }
-        botao.disabled = false;
+
+        try {
+            await carregarCartoesDoHistorico(cliente.id);
+            byId("stamp-message").className = "small text-success";
+            showText("stamp-message", quantidade === 1
+                ? "Carimbo " + ultimoCarimbo.carimId + " adicionado."
+                : quantidade + " carimbos adicionados.");
+        } catch (erro) {
+            byId("stamp-message").className = "small text-danger";
+            showText("stamp-message",
+                quantidade + " carimbo(s) adicionado(s), mas não foi possível atualizar o histórico: " +
+                erro.message);
+        } finally {
+            botao.disabled = false;
+            quantidadeInput.disabled = false;
+        }
     });
 
     await carregarCartoesDoHistorico(cliente.id);
