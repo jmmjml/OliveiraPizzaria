@@ -2,7 +2,7 @@ name: Manter a API acordada das 18h às 00h
 
 on:
   schedule:
-    - cron: "*/12 21-23,0-2 * * *"
+    - cron: "3/5 21-23,0-2 * * *"
   workflow_dispatch:         
 
 permissions: {}
